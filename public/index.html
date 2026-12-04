@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiGAP</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #1f2937; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { background: #b91c1c; color: #fff; padding: 16px 20px; display: flex; align-items: center; gap: 10px;
+           border-bottom: 15px solid #164577; }
+  header .logo { width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #b91c1c;
+                 display: grid; place-items: center; font-weight: 500; font-size:23px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header p { font-size: 15px; margin: 0; opacity: .9; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #panel { width: 340px; padding: 14px; overflow-y: auto; background: #f9fafb; border-right: 1px solid #e5e7eb; }
+  #map { flex: 1; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 14px; margin: 0 0 8px; }
+  label.small, .hint { font-size: 12px; color: #6b7280; }
+  .field { border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; font-size: 13px; background: #fff; }
+  .field.kosong { color: #9ca3af; }
+  .tombol { display: flex; gap: 8px; margin-top: 10px; }
+  button { flex: 1; padding: 9px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-size: 13px; }
+  button.utama { background: #b91c1c; border-color: #b91c1c; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .stat { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed #e5e7eb; }
+  .stat b { font-size: 14px; }
+  ol { padding-left: 20px; margin: 8px 0 0; font-size: 13px; }
+  ol li { margin-bottom: 3px; }
+  ol li span { color: #6b7280; }
+  .error { color: #b91c1c; font-size: 13px; }
+/* Panel gabungan Layer Peta + Legenda */
+  .panel-peta { background: #fff; border-radius: 12px; padding: 14px 16px; min-width: 240px;
+                box-shadow: 0 4px 16px rgba(0,0,0,.15); font-size: 14px; color: #111827; }
+  .panel-peta h3 { margin: 0 0 8px; font-size: 15px; }
+  .panel-peta label { display: flex; align-items: center; gap: 10px; margin: 9px 0; cursor: pointer; }
+  .panel-peta label .nama { flex: 1; }
+  .panel-peta input { width: 17px; height: 17px; margin: 0; accent-color: #1e3a5f; cursor: pointer; }
+  .panel-peta hr { border: none; border-top: 1px solid #e5e7eb; margin: 12px 0 10px; }
+  .panel-peta .judul-legenda { color: #6b7280; font-size: 13px; margin-bottom: 4px; }
+  .panel-peta .item { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 13px; }
+  .sim { width: 22px; display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0; }
+  .sim-garis { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
+  .sim-putus { width: 22px; height: 0; border-top: 3px dashed; display: inline-block; }
+  .sim-titik { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .sim-cincin { width: 14px; height: 14px; border-radius: 50%; border: 3px solid #f97316;
+                background: #fff; box-sizing: border-box; display: inline-block; }
+  .peringatan { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 6px;
+                padding: 8px 10px; font-size: 13px; margin-top: 8px; }
+  @media (max-width: 760px) {
+    main { flex-direction: column-reverse; }
+    #panel { width: 100%; max-height: 45%; border-right: none; border-top: 1px solid #e5e7eb; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">🔥</div>
+    <div>
+      <h1>SiGAP</h1>
+      <p>Sistem Informasi Geografis Armada Pemadam Kota Pekalongan</p>
+    </div>
+  </header>
+  <main>
+    <section id="panel">
+      <div class="card">
+        <h2>Pos Pemadam Kebakaran</h2>
+        <div class="field" id="posNama">Memuat…</div>
+      </div>
+
+      <div class="card">
+        <h2>Lokasi Kejadian</h2>
+        <div class="field kosong" id="lokasi">Klik pada peta untuk memilih lokasi</div>
+        <div class="peringatan" id="peringatan" style="display:none"></div>
+        <label class="small" style="display:block;margin-top:8px">
+          <input type="checkbox" id="bandingkan"> Tampilkan rute terpendek sebagai pembanding
+        </label>
+        <div class="tombol">
+          <button class="utama" id="btnCari" disabled>Cari Rute</button>
+          <button id="btnReset">Atur Ulang</button>
+        </div>
+      </div>
+
+      <div class="card" id="info">
+        <h2>Informasi Rute</h2>
+        <p class="hint">Belum ada rute. Pilih lokasi kejadian, lalu tekan <b>Cari Rute</b>.</p>
+      </div>
+    </section>
+    <div id="map"></div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([-6.889, 109.675], 14);
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+const layerJalan = L.geoJSON(null, { style: { color: '#9ca3af', weight: 1 } });
+const layerConstraint = L.geoJSON(null, {
+  style: f => f.properties.jenis === 'hard'
+    ? { color: '#111827', weight: 4, dashArray: '4 4' }
+    : { color: '#f59e0b', weight: 4 },
+  onEachFeature: (f, l) => l.bindPopup(
+    `<b>${f.properties.nama || 'Jalan tanpa nama'}</b><br>` +
+    (f.properties.jenis === 'hard' ? 'Hambatan permanen (tidak dapat dilalui)' : 'Hambatan semi permanen'))
+}).addTo(map);
+const layerPembanding = L.geoJSON(null, { style: { color: '#c026d3', weight: 6, opacity: 1 } }).addTo(map);
+const layerRute = L.geoJSON(null, { style: { color: '#2563eb', weight: 6, opacity: .9 } }).addTo(map);
+
+const layerPos = L.layerGroup().addTo(map);
+const layerBatas = L.geoJSON(null, {
+  style: { color: '#7c3aed', weight: 2, dashArray: '6 4', fill: false }, interactive: false
+}).addTo(map);
+
+// ---------- Panel gabungan: Layer Peta + Legenda ----------
+let jalanDimuat = false;
+function muatJalan() {
+  if (jalanDimuat) return;
+  jalanDimuat = true;
+  fetch('/api/jalan').then(r => r.json()).then(g => layerJalan.addData(g));
+}
+
+const daftarLayer = [
+  { nama: 'Rute Terpilih',   layer: layerRute,       aktif: true,
+    simbol: '<span class="sim-garis" style="background:#2563eb"></span>' },
+  { nama: 'Rute Non-Constraint', layer: layerPembanding, aktif: true,
+    simbol: '<span class="sim-garis" style="background:#c026d3;height:3px"></span>' },
+  { nama: 'Ruas Hambatan',   layer: layerConstraint, aktif: true,
+    simbol: '<span class="sim-garis" style="background:#f59e0b"></span>' },
+  { nama: 'Jaringan Jalan',  layer: layerJalan,      aktif: false,
+    simbol: '<span class="sim-garis" style="background:#9ca3af;height:2px"></span>' },
+  { nama: 'Batas Administrasi', layer: layerBatas,   aktif: true,
+    simbol: '<span class="sim-putus" style="border-color:#7c3aed;border-top-width:2px"></span>' },
+];
+
+const daftarLegenda = [
+  ['<span class="sim-cincin"></span>', 'Lokasi kejadian'],
+  ['<span class="sim-titik" style="background:#b91c1c"></span>', 'Pos pemadam kebakaran'],
+];
+
+const panelPeta = L.control({ position: 'topright' });
+panelPeta.onAdd = () => {
+  const d = L.DomUtil.create('div', 'panel-peta');
+  L.DomEvent.disableClickPropagation(d);
+  L.DomEvent.disableScrollPropagation(d);
+  d.innerHTML =
+    '<h3>Layer Peta</h3>' +
+    daftarLayer.map((l, i) =>
+      `<label><input type="checkbox" data-i="${i}" ${l.aktif ? 'checked' : ''}>` +
+      `<span class="nama">${l.nama}</span><span class="sim">${l.simbol}</span></label>`).join('') +
+    '<hr><div class="judul-legenda">Legenda</div>' +
+    daftarLegenda.map(([sim, teks]) =>
+      `<div class="item"><span class="sim">${sim}</span>${teks}</div>`).join('');
+  d.querySelectorAll('input').forEach(cb => cb.addEventListener('change', e => {
+    const l = daftarLayer[e.target.dataset.i];
+    if (e.target.checked) { map.addLayer(l.layer); if (l.layer === layerJalan) muatJalan(); }
+    else map.removeLayer(l.layer);
+  }));
+  return d;
+};
+panelPeta.addTo(map);
+
+const ikon = (warna) => L.divIcon({
+  className: '', iconSize: [18, 18], iconAnchor: [9, 9],
+  html: `<div style="width:18px;height:18px;border-radius:50%;background:${warna};border:3px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.6)"></div>`
+});
+
+let titikKejadian = null, markerKejadian = null;
+const $ = (id) => document.getElementById(id);
+const fmtM = (m) => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m';
+
+fetch('/api/pos').then(r => r.json()).then(p => {
+  if (p.error) throw new Error(p.error);
+  $('posNama').textContent = p.nama;
+  L.marker([p.lat, p.lng], { icon: ikon('#b91c1c') }).addTo(layerPos).bindPopup(`<b>${p.nama}</b>`);
+  map.setView([p.lat, p.lng], 14);
+}).catch(e => { $('posNama').innerHTML = `<span class="error">${e.message}</span>`; });
+
+// ---------- Batas wilayah Kota Pekalongan ----------
+let batasGeom = null;
+fetch('/api/batas').then(r => r.json()).then(f => {
+  if (f && f.geometry) { batasGeom = f.geometry; layerBatas.addData(f); }
+});
+
+function diDalamRing([x, y], ring) {
+  let dalam = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) dalam = !dalam;
+  }
+  return dalam;
+}
+function diDalamKota(latlng) {
+  if (!batasGeom) return true; // batas belum tersedia: tidak dibatasi
+  const pt = [latlng.lng, latlng.lat];
+  const poligon = batasGeom.type === 'Polygon' ? [batasGeom.coordinates]
+                : batasGeom.type === 'MultiPolygon' ? batasGeom.coordinates : [];
+  return poligon.some(p => diDalamRing(pt, p[0]) && !p.slice(1).some(h => diDalamRing(pt, h)));
+}
+const PESAN_LUAR = '⚠️ Lokasi berada di luar wilayah Kota Pekalongan dan di luar jangkauan layanan Pemadam Kebakaran Kota Pekalongan.';
+
+fetch('/api/constraint').then(r => r.json()).then(g => { if (!g.error) layerConstraint.addData(g); });
+
+map.on('click', e => {
+  titikKejadian = e.latlng;
+  if (markerKejadian) markerKejadian.setLatLng(e.latlng);
+  else markerKejadian = L.marker(e.latlng, { icon: ikon('#f97316') }).addTo(map);
+  $('lokasi').textContent = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+  $('lokasi').classList.remove('kosong');
+
+  const dalam = diDalamKota(e.latlng);
+  $('peringatan').style.display = dalam ? 'none' : 'block';
+  $('peringatan').textContent = dalam ? '' : PESAN_LUAR;
+  $('btnCari').disabled = !dalam;
+  if (!dalam) {
+    layerRute.clearLayers(); layerPembanding.clearLayers();
+    $('info').innerHTML = `<h2>Informasi Rute</h2><div class="peringatan">${PESAN_LUAR}<br>Rute tidak dapat diproses.</div>`;
+  }
+});
+
+$('btnReset').onclick = () => {
+  titikKejadian = null;
+  if (markerKejadian) { map.removeLayer(markerKejadian); markerKejadian = null; }
+  layerRute.clearLayers(); layerPembanding.clearLayers();
+  $('lokasi').textContent = 'Klik pada peta untuk memilih lokasi';
+  $('lokasi').classList.add('kosong');
+  $('btnCari').disabled = true;
+  $('peringatan').style.display = 'none';
+  $('info').innerHTML = '<h2>Informasi Rute</h2><p class="hint">Belum ada rute. Pilih lokasi kejadian, lalu tekan <b>Cari Rute</b>.</p>';
+};
+
+$('btnCari').onclick = async () => {
+  if (!titikKejadian) return;
+  $('btnCari').disabled = true;
+  $('info').innerHTML = '<h2>Informasi Rute</h2><p class="hint">Mencari rute…</p>';
+  layerRute.clearLayers(); layerPembanding.clearLayers();
+  try {
+    const q = `lat=${titikKejadian.lat}&lng=${titikKejadian.lng}&bandingkan=${$('bandingkan').checked ? 1 : 0}`;
+    const r = await fetch('/api/rute?' + q);
+    const h = await r.json();
+    if (!r.ok) throw new Error(h.error || 'Gagal mencari rute');
+
+    layerRute.addData(h.rute.geojson);
+        if (h.pembanding) { layerPembanding.addData(h.pembanding.geojson); layerPembanding.bringToFront(); }
+    map.fitBounds(layerRute.getBounds(), { padding: [40, 40] });
+
+    const R = h.rute;
+    let html = '<h2>Informasi Rute</h2>' +
+      `<div class="stat"><span>Panjang rute</span><b>${fmtM(R.panjang_m)}</b></div>` +
+      `<div class="stat"><span>Estimasi waktu tempuh</span><b>± ${Math.ceil(R.waktu_menit)} menit</b></div>` +
+      `<div class="stat"><span>Jumlah ruas</span><b>${R.jumlah_ruas}</b></div>` +
+      `<div class="stat"><span>Melewati jalan sempit (3,5–6 m)</span><b>${fmtM(R.jalan_sempit_m)}</b></div>` +
+      `<div class="stat"><span>Melewati hambatan semi permanen</span><b>${fmtM(R.hambatan_semi_m)}</b></div>`;
+    html += `<p class="hint">Estimasi dengan kecepatan dasar ${R.kecepatan_kmh} km/jam, diperlambat sesuai faktor jalan sempit dan hambatan.</p>`;
+      if (h.jarak_ke_jalan_m > 0)
+      html += `<p class="hint">Lokasi dihubungkan ke jalan terdekat (± ${h.jarak_ke_jalan_m} m dari titik klik).</p>`;
+      if (h.pembanding) {
+      const selisih = R.panjang_m - h.pembanding.panjang_m;
+      html += `<div class="stat" style="margin-top:6px"><span>Rute terpendek (pembanding)</span><b>${fmtM(h.pembanding.panjang_m)}</b></div>` +
+        `<div class="stat"><span>Selisih panjang</span><b>${selisih >= 0 ? '+' : '−'}${fmtM(Math.abs(selisih))}</b></div>`;
+      html += `<div class="stat"><span>Estimasi waktu rute terpendek</span><b>± ${Math.ceil(h.pembanding.waktu_menit)} menit</b></div>`;
+        if (Math.abs(selisih) < 1)
+        html += '<p class="hint">Rute model sama dengan rute terpendek, karena tidak ada <i>constraint</i> yang perlu dihindari.</p>';
+    }
+    html += '<h2 style="margin-top:12px">Jalan yang dilalui</h2><ol>' +
+      R.daftar_jalan.map(j => `<li>${j.nama} <span>(${fmtM(j.panjang_m)})</span></li>`).join('') + '</ol>';
+    $('info').innerHTML = html;
+  } catch (e) {
+    $('info').innerHTML = `<h2>Informasi Rute</h2><div class="peringatan">⚠️ ${e.message}<br>Rute tidak dapat diproses.</div>`;
+  } finally {
+    $('btnCari').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
