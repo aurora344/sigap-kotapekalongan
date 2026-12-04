@@ -9,7 +9,7 @@ const cfg = {
   port: Number(process.env.PORT || 3000),
   tJalan: process.env.TABEL_JALAN || 'jaringan_jalan',
   tSimpul: process.env.TABEL_SIMPUL || 'jalan_vertices',
-  tBatas: process.env.TABEL_BATAS || 'batas_administrasi',
+  tBatas: process.env.TABEL_BATAS || 'batasadministrasi_kotapekalongan',
   kBobot: process.env.KOLOM_BOBOT || 'impedance',
   kPanjang: process.env.KOLOM_PANJANG || 'length_m',
   srid: Number(process.env.SRID || 32749),
