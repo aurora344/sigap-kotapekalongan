@@ -43,6 +43,14 @@
   .panel-peta hr { border: none; border-top: 1px solid #e5e7eb; margin: 12px 0 10px; }
   .panel-peta .judul-legenda { color: #6b7280; font-size: 13px; margin-bottom: 4px; }
   .panel-peta .item { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 13px; }
+   /* Tombol sembunyikan/tampilkan panel */
+  .panel-peta .kepala { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+  .panel-peta .kepala h3 { margin: 0; }
+  .panel-peta .btn-lipat { border: none; background: #f3f4f6; border-radius: 6px; width: 28px; height: 28px;
+                           font-size: 14px; cursor: pointer; color: #111827; }
+  .panel-peta .isi-panel { margin-top: 8px; }
+  .panel-peta.tertutup { min-width: 0; padding: 8px 10px; }
+  .panel-peta.tertutup .isi-panel { display: none; }
   .sim { width: 22px; display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0; }
   .sim-garis { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
   .sim-putus { width: 22px; height: 0; border-top: 3px dashed; display: inline-block; }
@@ -150,14 +158,24 @@ panelPeta.onAdd = () => {
   const d = L.DomUtil.create('div', 'panel-peta');
   L.DomEvent.disableClickPropagation(d);
   L.DomEvent.disableScrollPropagation(d);
-  d.innerHTML =
-    '<h3>Layer Peta</h3>' +
+   d.innerHTML =
+    '<div class="kepala"><h3>Layer Peta</h3><button class="btn-lipat" title="Sembunyikan/Tampilkan">▲</button></div>' +
+    '<div class="isi-panel">' +
     daftarLayer.map((l, i) =>
       `<label><input type="checkbox" data-i="${i}" ${l.aktif ? 'checked' : ''}>` +
       `<span class="nama">${l.nama}</span><span class="sim">${l.simbol}</span></label>`).join('') +
     '<hr><div class="judul-legenda">Legenda</div>' +
     daftarLegenda.map(([sim, teks]) =>
-      `<div class="item"><span class="sim">${sim}</span>${teks}</div>`).join('');
+      `<div class="item"><span class="sim">${sim}</span>${teks}</div>`).join('') +
+    '</div>';
+  // Sembunyikan / tampilkan panel
+  const tombol = d.querySelector('.btn-lipat');
+  const atur = (tutup) => {
+    d.classList.toggle('tertutup', tutup);
+    tombol.textContent = tutup ? '▼' : '▲';
+  };
+  d.querySelector('.kepala').addEventListener('click', () => atur(!d.classList.contains('tertutup')));
+  atur(window.innerWidth <= 760); // di HP otomatis tertutup dulu
   d.querySelectorAll('input').forEach(cb => cb.addEventListener('change', e => {
     const l = daftarLayer[e.target.dataset.i];
     if (e.target.checked) { map.addLayer(l.layer); if (l.layer === layerJalan) muatJalan(); }
