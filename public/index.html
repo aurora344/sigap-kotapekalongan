@@ -43,7 +43,7 @@
   .panel-peta hr { border: none; border-top: 1px solid #e5e7eb; margin: 12px 0 10px; }
   .panel-peta .judul-legenda { color: #6b7280; font-size: 13px; margin-bottom: 4px; }
   .panel-peta .item { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 13px; }
-   /* Tombol sembunyikan/tampilkan panel */
+  /* Tombol sembunyikan/tampilkan panel */
   .panel-peta .kepala { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
   .panel-peta .kepala h3 { margin: 0; }
   .panel-peta .btn-lipat { border: none; background: #f3f4f6; border-radius: 6px; width: 28px; height: 28px;
@@ -158,7 +158,7 @@ panelPeta.onAdd = () => {
   const d = L.DomUtil.create('div', 'panel-peta');
   L.DomEvent.disableClickPropagation(d);
   L.DomEvent.disableScrollPropagation(d);
-   d.innerHTML =
+  d.innerHTML =
     '<div class="kepala"><h3>Layer Peta</h3><button class="btn-lipat" title="Sembunyikan/Tampilkan">▲</button></div>' +
     '<div class="isi-panel">' +
     daftarLayer.map((l, i) =>
@@ -168,6 +168,7 @@ panelPeta.onAdd = () => {
     daftarLegenda.map(([sim, teks]) =>
       `<div class="item"><span class="sim">${sim}</span>${teks}</div>`).join('') +
     '</div>';
+
   // Sembunyikan / tampilkan panel
   const tombol = d.querySelector('.btn-lipat');
   const atur = (tutup) => {
@@ -276,7 +277,7 @@ $('btnCari').onclick = async () => {
       `<div class="stat"><span>Jumlah ruas</span><b>${R.jumlah_ruas}</b></div>` +
       `<div class="stat"><span>Melewati jalan sempit (3,5–6 m)</span><b>${fmtM(R.jalan_sempit_m)}</b></div>` +
       `<div class="stat"><span>Melewati hambatan semi permanen</span><b>${fmtM(R.hambatan_semi_m)}</b></div>`;
-    html += `<p class="hint">Estimasi dengan kecepatan dasar ${R.kecepatan_kmh} km/jam, diperlambat sesuai faktor jalan sempit dan hambatan.</p>`;
+    html += `<p class="hint">Estimasi dengan kecepatan 50 km/jam (arteri/kolektor) dan 30 km/jam (lokal/lingkungan), rata-rata ${R.kecepatan_kmh} km/jam, diperlambat sesuai faktor jalan sempit dan hambatan.</p>`;
       if (h.jarak_ke_jalan_m > 0)
       html += `<p class="hint">Lokasi dihubungkan ke jalan terdekat (± ${h.jarak_ke_jalan_m} m dari titik klik).</p>`;
       if (h.pembanding) {
