@@ -9,7 +9,7 @@ const cfg = {
   port: Number(process.env.PORT || 3000),
   tJalan: process.env.TABEL_JALAN || 'jaringan_jalan',
   tSimpul: process.env.TABEL_SIMPUL || 'jalan_vertices',
-  tBatas: process.env.TABEL_BATAS || 'batasadministrasi_kotapekalongan',
+  tBatas: process.env.TABEL_BATAS || 'batas_administrasi',
   kBobot: process.env.KOLOM_BOBOT || 'impedance',
   kPanjang: process.env.KOLOM_PANJANG || 'length_m',
   srid: Number(process.env.SRID || 32749),
@@ -22,6 +22,7 @@ const cfg = {
   posLng: process.env.POS_LNG ? Number(process.env.POS_LNG) : null,
   // Kecepatan dasar kendaraan pemadam (km/jam) pada jalan tanpa constraint.
   kecepatan: Number(process.env.KECEPATAN_KMH || 40),
+  kKecepatan: process.env.KOLOM_KECEPATAN || 'kecepatan_kmh',
   // Jarak maksimum titik klik ke simpul jaringan jalan (m). Lebih dari ini dianggap di luar jangkauan.
   maksJarak: Number(process.env.MAKS_JARAK_M || 500),
 };
@@ -156,14 +157,18 @@ async function cariRute(kolomBiaya, simpulTujuan) {
 const faktorWaktu = (v) => { const f = num(v); return f !== null && f > 0 ? f : 1; };
 
 function ringkasRute(rows) {
-  let panjang = 0, sempitM = 0, semiM = 0, waktuDetik = 0;
-  const v = cfg.kecepatan / 3.6; // m/detik
+  let panjang = 0, sempitM = 0, semiM = 0, waktuDetik = 0, waktuDasar = 0;
   const jalan = [];
   for (const r of rows) {
     const p = num(r.atr[cfg.kPanjang]) || 0;
     panjang += p;
     if ((num(r.atr[cfg.kLebar]) || 1) > 1) sempitM += p;
     if ((num(r.atr[cfg.kSemi]) || 1) > 1) semiM += p;
+    // Kecepatan per ruas dari kolom kecepatan_kmh (50 arteri/kolektor, 30 lokal/lingkungan).
+    // Jika kolom kosong, dipakai kecepatan bawaan (KECEPATAN_KMH).
+    const kmh = num(r.atr[cfg.kKecepatan]) || cfg.kecepatan;
+    const v = kmh / 3.6; // m/detik
+    waktuDasar += p / v;
     waktuDetik += (p * faktorWaktu(r.atr[cfg.kLebar]) * faktorWaktu(r.atr[cfg.kSemi])) / v;
     const nama = r.name || 'Jalan tanpa nama';
     const last = jalan[jalan.length - 1];
@@ -174,7 +179,8 @@ function ringkasRute(rows) {
     panjang_m: Math.round(panjang * 10) / 10,
     jumlah_ruas: rows.length,
     waktu_menit: Math.round(waktuDetik / 60 * 10) / 10,
-    kecepatan_kmh: cfg.kecepatan,
+    // Kecepatan rata-rata sepanjang rute (sebelum faktor hambatan)
+    kecepatan_kmh: waktuDasar > 0 ? Math.round(panjang / waktuDasar * 3.6) : cfg.kecepatan,
     jalan_sempit_m: Math.round(sempitM * 10) / 10,
     hambatan_semi_m: Math.round(semiM * 10) / 10,
     daftar_jalan: jalan.map((j) => ({ nama: j.nama, panjang_m: Math.round(j.panjang_m) })),
