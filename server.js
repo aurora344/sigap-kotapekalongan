@@ -57,7 +57,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
-// ---------- Info pos pemadam ----------
+// Info pos pemadam 
 app.get('/api/pos', async (req, res) => {
   try {
     let lat = cfg.posLat, lng = cfg.posLng;
@@ -70,7 +70,7 @@ app.get('/api/pos', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
 
-// ---------- Layer ruas ber-constraint (jalan sempit & hambatan) ----------
+// Layer ruas yang memiliki constraint (jalan sempit & hambatan) 
 app.get('/api/constraint', async (req, res) => {
   try {
     const { rows } = await pool.query(
@@ -99,7 +99,7 @@ app.get('/api/constraint', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
 
-// ---------- Jaringan jalan (disederhanakan, untuk tampilan) ----------
+// Jaringan jalan 
 app.get('/api/jalan', async (req, res) => {
   try {
     const { rows } = await pool.query(
@@ -112,7 +112,7 @@ app.get('/api/jalan', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
 
-// ---------- Batas administrasi Kota Pekalongan ----------
+// Batas administrasi Kota Pekalongan 
 // Jika tabel batas belum ada di database, endpoint mengembalikan null dan pembatasan wilayah tidak aktif.
 app.get('/api/batas', async (req, res) => {
   try {
@@ -138,7 +138,7 @@ async function diDalamKota(lat, lng) {
   }
 }
 
-// ---------- Pencarian rute ----------
+// Pencarian rute
 async function cariRute(kolomBiaya, simpulTujuan) {
   const sqlGraf = `SELECT id, source, target, ${kolomBiaya} AS cost
                    FROM ${cfg.tJalan} WHERE ${kolomBiaya} IS NOT NULL`;
@@ -152,7 +152,6 @@ async function cariRute(kolomBiaya, simpulTujuan) {
   return rows;
 }
 
-// Faktor pengali dianggap sebagai penurunan kecepatan: faktor 2 = kecepatan setengahnya.
 // Faktor negatif (tidak dapat dilalui) atau kosong dianggap 1 untuk keperluan estimasi.
 const faktorWaktu = (v) => { const f = num(v); return f !== null && f > 0 ? f : 1; };
 
