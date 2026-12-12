@@ -1,0 +1,9 @@
+# Jangan upload file berisi password
+.env
+
+# Library hasil npm install (dibuat ulang otomatis di server)
+node_modules/
+
+# File sistem
+.DS_Store
+Thumbs.db
