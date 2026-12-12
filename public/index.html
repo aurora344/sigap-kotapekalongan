@@ -23,6 +23,15 @@
   label.small, .hint { font-size: 12px; color: #6b7280; }
   .field { border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; font-size: 13px; background: #fff; }
   .field.kosong { color: #9ca3af; }
+  /* Pencarian alamat */
+  .cari-alamat { display: flex; gap: 6px; margin-bottom: 8px; }
+  .cari-alamat input { flex: 1; min-width: 0; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; font-size: 13px; }
+  .cari-alamat button { padding: 8px 12px; }
+  #hasilAlamat { margin-bottom: 8px; }
+  #hasilAlamat .opsi { padding: 7px 8px; font-size: 12.5px; border: 1px solid #e5e7eb; border-radius: 6px;
+                       margin-bottom: 4px; cursor: pointer; background: #fff; }
+  #hasilAlamat .opsi:hover { background: #eff6ff; border-color: #93c5fd; }
+  #hasilAlamat .info-cari { font-size: 12.5px; color: #6b7280; }
   .tombol { display: flex; gap: 8px; margin-top: 10px; }
   button { flex: 1; padding: 9px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-size: 13px; }
   button.utama { background: #b91c1c; border-color: #b91c1c; color: #fff; font-weight: 600; }
@@ -83,6 +92,11 @@
 
       <div class="card">
         <h2>Lokasi Kejadian</h2>
+        <div class="cari-alamat">
+          <input type="text" id="inputAlamat" placeholder="Ketik alamat / nama tempat, lalu Enter">
+          <button id="btnAlamat">Cari</button>
+        </div>
+        <div id="hasilAlamat"></div>
         <div class="field kosong" id="lokasi">Klik pada peta untuk memilih lokasi</div>
         <div class="peringatan" id="peringatan" style="display:none"></div>
         <label class="small" style="display:block;margin-top:8px">
@@ -227,11 +241,16 @@ const PESAN_LUAR = '⚠️ Lokasi berada di luar wilayah Kota Pekalongan dan di 
 
 fetch('/api/constraint').then(r => r.json()).then(g => { if (!g.error) layerConstraint.addData(g); });
 
-map.on('click', e => {
+map.on('click', e => pilihLokasi(e.latlng));
+
+// Dipakai oleh klik peta dan pencarian alamat
+function pilihLokasi(latlng, namaTempat) {
+  const e = { latlng: L.latLng(latlng) };
   titikKejadian = e.latlng;
   if (markerKejadian) markerKejadian.setLatLng(e.latlng);
   else markerKejadian = L.marker(e.latlng, { icon: ikon('#f97316') }).addTo(map);
-  $('lokasi').textContent = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+  $('lokasi').textContent = (namaTempat ? namaTempat + ' — ' : '') +
+    `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
   $('lokasi').classList.remove('kosong');
 
   const dalam = diDalamKota(e.latlng);
@@ -242,10 +261,46 @@ map.on('click', e => {
     layerRute.clearLayers(); layerPembanding.clearLayers();
     $('info').innerHTML = `<h2>Informasi Rute</h2><div class="peringatan">${PESAN_LUAR}<br>Rute tidak dapat diproses.</div>`;
   }
-});
+}
+
+// ---------- Pencarian alamat (geocoding Nominatim OpenStreetMap) ----------
+async function cariAlamat() {
+  const q = $('inputAlamat').value.trim();
+  const kotak = $('hasilAlamat');
+  if (q.length < 3) { kotak.innerHTML = '<div class="info-cari">Ketik minimal 3 huruf.</div>'; return; }
+  kotak.innerHTML = '<div class="info-cari">Mencari…</div>';
+  // Batasi pencarian di sekitar Kota Pekalongan (barat, utara, timur, selatan)
+  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=id' +
+    '&viewbox=109.60,-6.83,109.75,-6.95&bounded=1&accept-language=id&q=' + encodeURIComponent(q);
+  try {
+    const hasil = await (await fetch(url)).json();
+    if (!hasil.length) {
+      kotak.innerHTML = '<div class="info-cari">Alamat tidak ditemukan. Coba nama jalan, kelurahan, atau nama tempat terdekat, atau klik langsung pada peta.</div>';
+      return;
+    }
+    kotak.innerHTML = '';
+    hasil.forEach(h => {
+      const d = document.createElement('div');
+      d.className = 'opsi';
+      d.textContent = h.display_name;
+      d.onclick = () => {
+        const ll = [Number(h.lat), Number(h.lon)];
+        map.setView(ll, 17);
+        pilihLokasi(ll, h.display_name.split(',')[0]);
+        kotak.innerHTML = '';
+      };
+      kotak.appendChild(d);
+    });
+  } catch (err) {
+    kotak.innerHTML = '<div class="info-cari">Pencarian alamat gagal. Periksa koneksi internet atau klik langsung pada peta.</div>';
+  }
+}
+$('btnAlamat').onclick = cariAlamat;
+$('inputAlamat').addEventListener('keydown', e => { if (e.key === 'Enter') cariAlamat(); });
 
 $('btnReset').onclick = () => {
   titikKejadian = null;
+  $('inputAlamat').value = ''; $('hasilAlamat').innerHTML = '';
   if (markerKejadian) { map.removeLayer(markerKejadian); markerKejadian = null; }
   layerRute.clearLayers(); layerPembanding.clearLayers();
   $('lokasi').textContent = 'Klik pada peta untuk memilih lokasi';
